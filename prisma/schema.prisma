@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  name              String?
+  passwordHash      String?
+  credits           Float    @default(0)
+  isActive          Boolean  @default(true)
+  isAdmin           Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  apiKeys           ApiKey[]
+  usageLogs         UsageLog[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  keyHash     String   @unique
+  keyPrefix   String   // sk-xxxx first 8 chars for display
+  name        String?
+  isActive    Boolean  @default(true)
+  lastUsed    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  usageLogs   UsageLog[]
+}
+
+model UsageLog {
+  id            String   @id @default(cuid())
+  endpoint      String   // /v1/chat/completions, etc.
+  tokensUsed    Int      @default(0)
+  cost          Float    @default(0)
+  requestIp     String?
+  userAgent     String?
+  responseTime  Int      // milliseconds
+  success       Boolean  @default(true)
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+  
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  apiKeyId      String?
+  apiKey        ApiKey?  @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+}
+
+model Subscription {
+  id            String   @id @default(cuid())
+  plan          String   // basic, pro, enterprise
+  price         Float
+  credits       Float
+  billingCycle  String   // monthly, yearly
+  isActive      Boolean  @default(true)
+  startDate     DateTime @default(now())
+  endDate       DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  amount        Float
+  currency      String   @default("USD")
+  status        String   // pending, completed, failed
+  paymentMethod String   // stripe, razorpay
+  transactionId String?  // external payment processor ID
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdminLog {
+  id            String   @id @default(cuid())
+  type          String   // api_request, security, billing, system
+  level         String   // info, warning, error, critical
+  message       String
+  metadata      String?  // JSON string of additional data
+  ipAddress     String?
+  userAgent     String?
+  requestId     String?
+  createdAt     DateTime @default(now())
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
